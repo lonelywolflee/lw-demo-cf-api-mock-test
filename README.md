@@ -90,3 +90,11 @@ cd test-traffic-generator && openssl rand -hex 32 | tee /dev/tty | npx wrangler 
 - 건너뛸 대상은 챌린지·봇 관련 기능만 고른다. API Shield는 건너뛰지 않아야 생성기 트래픽이 학습과 검증에 쓰인다.
 - 차단·챌린지 규칙보다 아래에 두면 그 규칙들이 먼저 막는다.
 - Precursor의 Interstitial은 Skip 규칙으로 빠지지 않는다. Precursor 설정의 Interstitial Rules에서 같은 조건으로 끈다.
+
+## 라이선스
+
+[MIT](LICENSE).
+
+`docs/openapi.json`과 그 사본 `mock-petstore-service/public/openapi.json`은 [Swagger Petstore v3](https://petstore3.swagger.io/)의
+OpenAPI 문서(Apache License 2.0)를 고쳐 만든 것이다. 이 두 파일은 Apache License 2.0을 따르며, 고친 내용은
+[plan/FEATURES.md](plan/FEATURES.md)의 "원본과 다른 점"에 있다.

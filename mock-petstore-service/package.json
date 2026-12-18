@@ -2,6 +2,7 @@
   "name": "mock-petstore-service",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Mock pet store: Swagger Petstore v3 API and a storefront on one Cloudflare Worker",
   "scripts": {

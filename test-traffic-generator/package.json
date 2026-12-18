@@ -2,6 +2,7 @@
   "name": "test-traffic-generator",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Cron-driven Worker that replays normal Petstore API call sequences against a target",
   "scripts": {
