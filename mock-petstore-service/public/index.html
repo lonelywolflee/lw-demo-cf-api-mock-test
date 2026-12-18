@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>포야모: 다섯 종 반려동물 온라인 분양샵</title>
+<meta name="description" content="강아지, 고양이, 새, 토끼, 물고기를 그림과 성격 태그로 보고 고른 뒤 주문 번호로 분양을 진행하는 온라인 반려동물 가게입니다.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="포야모: 다섯 종 반려동물 온라인 분양샵">
+<meta property="og:description" content="그림과 성격 태그로 아이를 고르고 주문 번호 하나로 조회와 취소까지 하는 온라인 분양샵.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f6f1e7">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css?v=4">
+<script>document.documentElement.className = 'js';</script>
+</head>
+<body>
+<!-- A made-up shop for a demo. Every action on this page is a fetch to the same origin's /api/v3
+     (js/api.js, js/shop.js). Markup, styles, scripts and drawings are all written for this project. -->
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip" href="#top">본문으로 건너뛰기</a>
+    <a class="logo" href="#top">포야모</a>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="menu" aria-label="메뉴">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+    <nav class="nav__links" id="menu" aria-label="주 메뉴">
+      <a href="#pets">아이들</a>
+      <a href="#steps">순서</a>
+      <a href="#lookup">조회</a>
+      <a href="#account">계정</a>
+      <a href="manage.html">매장 관리</a>
+      <a class="btn btn--solid" href="#order">주문하기</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="wrap">
+      <div class="hero__frame">
+        <img src="assets/img/art-hero.webp" alt="화분 옆 아치 창 앞에 앉아 이쪽을 보는 줄무늬 고양이 그림" width="1920" height="1280" fetchpriority="high">
+        <div class="hero__box">
+          <h1 id="hero-h">반려동물 5종 온라인 분양</h1>
+          <p>강아지, 고양이, 새, 토끼, 물고기를 그림과 성격 태그로 살펴보고 한 마리를 골라 주문합니다. 분양 가능, 예약 중, 분양 완료 상태가 진열에 그대로 보입니다.</p>
+          <div class="btn-row"><a class="btn" href="#order">주문하기</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PETS: GET /store/inventory, GET /pet/findByStatus, GET /pet/findByTags.
+       The twelve seed pets are in the markup so the shelf is never empty; the API's answer replaces them. -->
+  <section class="section" id="pets" aria-labelledby="pets-h">
+    <div class="wrap">
+      <div class="shelf__head">
+        <div>
+          <h2 id="pets-h">진열 중인 아이들</h2>
+          <dl class="stock">
+            <div><dt>분양 가능</dt><dd data-inv="available">8</dd></div>
+            <div><dt>예약 중</dt><dd data-inv="pending">2</dd></div>
+            <div><dt>분양 완료</dt><dd data-inv="sold">2</dd></div>
+          </dl>
+          <button class="textlink small" type="button" data-inventory-refresh>재고 다시 세기</button>
+          <p class="small" role="status" data-inventory-status></p>
+        </div>
+        <form class="form" id="pets-form">
+          <div class="field field--half"><label for="pets-status">상태</label>
+            <select id="pets-status" name="status">
+              <option value="">전체</option>
+              <option value="available">분양 가능</option>
+              <option value="pending">예약 중</option>
+              <option value="sold">분양 완료</option>
+            </select></div>
+          <div class="field field--half"><label for="pets-tags">태그</label>
+            <input id="pets-tags" name="tags" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="friendly, small"></div>
+          <div class="btn-row"><button class="btn" type="submit">아이 찾기</button></div>
+          <p class="form__status" role="status" data-form-status></p>
+          <p class="pager" data-pets-pager hidden><span data-pets-range></span> <button class="textlink" type="button" data-pets-prev>이전 12마리</button> <button class="textlink" type="button" data-pets-next>다음 12마리</button></p>
+        </form>
+      </div>
+      <div class="shelf" data-pets>
+        <div class="species">
+          <h3 class="species__name">강아지</h3>
+          <div class="species__list">
+            <a class="pet" href="#order" data-pet-id="1"><span class="pet__pic"><img src="photos/pet-1.jpg" alt="강아지 Mochi" width="800" height="600"></span><span class="pet__head"><strong class="pet__name">Mochi</strong><span class="pet__state">분양 가능</span></span><span class="pet__facts">강아지 · friendly, small</span></a>
+            <a class="pet" href="#order" data-pet-id="2"><span class="pet__pic"><img src="photos/pet-2.jpg" alt="강아지 Biscuit" width="800" height="600"></span><span class="pet__head"><strong class="pet__name">Biscuit</strong><span class="pet__state">분양 가능</span></span><span class="pet__facts">강아지 · playful</span></a>
+            <a class="pet" href="#order" data-pet-id="3"><span class="pet__pic"><img src="photos/pet-3.jpg" alt="강아지 Juno" width="800" height="600"></span><span class="pet__head"><strong class="pet__name">Juno</strong><span class="pet__state">예약 중</span></span><span class="pet__facts">강아지 · trained, large</span></a>
+          </div>
+        </div>
+        <div class="species">
+          <h3 class="species__name">고양이</h3>
+          <div class="species__list">
+            <a class="pet" href="#order" data-pet-id="4"><span class="pet__pic"><img src="photos/pet-4.jpg" alt="고양이 Nabi" width="800" height="600" loading="lazy"></span><span class="pet__head"><strong class="pet__name">Nabi</strong><span class="pet__state">분양 가능</span></span><span class="pet__facts">고양이 · calm, indoor</span></a>
+            <a class="pet" href="#order" data-pet-id="5"><span class="pet__pic"><img src="photos/pet-5.jpg" alt="고양이 Pepper" width="800" height="600" loading="lazy"></span><span class="pet__head"><strong class="pet__name">Pepper</strong><span class="pet__state">분양 가능</span></span><span class="pet__facts">고양이 · playful</span></a>
+            <a class="pet" href="#order" data-pet-id="6"><span class="pet__pic"><img src="photos/pet-6.jpg" alt="고양이 Olive" width="800" height="600" loading="lazy"></span><span class="pet__head"><strong class="pet__name">Olive</strong><span class="pet__state">분양 완료</span></span><span class="pet__facts">고양이 · calm</span></a>
+          </div>
+        </div>
+        <div class="species">
+          <h3 class="species__name">새</h3>
+          <div class="species__list">
+            <a class="pet" href="#order" data-pet-id="7"><span class="pet__pic"><img src="photos/pet-7.jpg" alt="새 Kiwi" width="800" height="600" loading="lazy"></span><span class="pet__head"><strong class="pet__name">Kiwi</strong><span class="pet__state">분양 가능</span></span><span class="pet__facts">새 · vocal, small</span></a>
+            <a class="pet" href="#order" data-pet-id="8"><span class="pet__pic"><img src="photos/pet-8.jpg" alt="새 Sunny" width="800" height="600" loading="lazy"></span><span class="pet__head"><strong class="pet__name">Sunny</strong><span class="pet__state">예약 중</span></span><span class="pet__facts">새 · vocal</span></a>
+          </div>
+        </div>
+        <div class="species">
+          <h3 class="species__name">토끼</h3>
+          <div class="species__list">
+            <a class="pet" href="#order" data-pet-id="9"><span class="pet__pic"><img src="photos/pet-9.jpg" alt="토끼 Clover" width="800" height="600" loading="lazy"></span><span class="pet__head"><strong class="pet__name">Clover</strong><span class="pet__state">분양 가능</span></span><span class="pet__facts">토끼 · calm, small</span></a>
+            <a class="pet" href="#order" data-pet-id="10"><span class="pet__pic"><img src="photos/pet-10.jpg" alt="토끼 Hazel" width="800" height="600" loading="lazy"></span><span class="pet__head"><strong class="pet__name">Hazel</strong><span class="pet__state">분양 완료</span></span><span class="pet__facts">토끼 · friendly</span></a>
+          </div>
+        </div>
+        <div class="species">
+          <h3 class="species__name">물고기</h3>
+          <div class="species__list">
+            <a class="pet" href="#order" data-pet-id="11"><span class="pet__pic"><img src="photos/pet-11.jpg" alt="물고기 Finn" width="800" height="600" loading="lazy"></span><span class="pet__head"><strong class="pet__name">Finn</strong><span class="pet__state">분양 가능</span></span><span class="pet__facts">물고기 · small</span></a>
+            <a class="pet" href="#order" data-pet-id="12"><span class="pet__pic"><img src="photos/pet-12.jpg" alt="물고기 Coral" width="800" height="600" loading="lazy"></span><span class="pet__head"><strong class="pet__name">Coral</strong><span class="pet__state">분양 가능</span></span><span class="pet__facts">물고기 · small, colorful</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section statement" id="story" aria-label="포야모의 분양 방식">
+    <div class="wrap">
+      <p class="statement__label">포야모의 분양 방식</p>
+      <p class="statement__text">포야모의 아이들은 저마다 이름과 성격 태그, 지금 상태를 달고 진열됩니다. 마음이 가는 아이를 주문서에 올려 수량과 받는 날을 적으면 주문 번호가 나오고, 조회와 취소는 그 <strong>번호 하나</strong>로 끝납니다.</p>
+    </div>
+  </section>
+
+  <!-- ORDER: GET /pet/{petId} when a pet is picked, POST /store/order -->
+  <section class="section" id="order" aria-labelledby="order-h">
+    <div class="wrap">
+      <div class="section__head"><h2 id="order-h">고른 아이의 주문서</h2></div>
+      <div class="cols cols--2 order">
+        <div class="stack">
+          <div class="stack" data-pet-detail>
+            <div class="title-row"><h3 data-d="name">Mochi</h3><span class="badge" data-d="status">분양 가능</span></div>
+            <ul class="facts">
+              <li><span>종류</span><span data-d="category">강아지</span></li>
+              <li><span>성격 태그</span><span data-d="tags">friendly, small</span></li>
+              <li><span>진열 번호</span><span data-d="id">1</span></li>
+              <li><span>그림</span><span data-d="photos">1장</span></li>
+            </ul>
+            <p class="small" role="status" data-detail-status></p>
+          </div>
+          <form class="form" id="order-form">
+            <input id="order-pet" name="petId" type="hidden" value="1">
+            <div class="field field--half"><label for="order-qty">수량</label>
+              <input id="order-qty" name="quantity" type="text" inputmode="numeric" autocomplete="off" pattern="[1-9][0-9]?" title="1부터 99까지 숫자" value="1" required></div>
+            <div class="field field--half"><label for="order-date">받는 날</label>
+              <input id="order-date" name="shipDate" type="text" inputmode="numeric" autocomplete="off" pattern="\d{4}-\d{2}-\d{2}" title="2026-12-24처럼 연-월-일" required></div>
+            <p class="small muted">주문은 <a href="#account">로그인</a>한 뒤에 할 수 있습니다.</p>
+            <div class="btn-row"><button class="btn btn--solid" type="submit">주문하기</button></div>
+            <p class="form__status" role="status" data-form-status></p>
+          </form>
+        </div>
+        <div class="picture"><img src="photos/pet-1.jpg" alt="강아지 Mochi" width="800" height="600" loading="lazy" data-pet-photo></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="steps" aria-labelledby="steps-h">
+    <div class="wrap">
+      <div class="section__head"><h2 id="steps-h">분양이 진행되는 세 단계</h2></div>
+      <ol class="steps">
+        <li class="step reveal">
+          <div class="picture"><img src="assets/img/art-step-choose.webp" alt="선반 위 아치 세 칸에 나란히 앉은 강아지, 고양이, 토끼 그림" width="1040" height="780" loading="lazy"></div>
+          <h3>아이 고르기</h3>
+          <p>진열에서 상태와 태그로 추린 뒤 그림을 눌러 한 마리를 주문서에 올립니다.</p>
+        </li>
+        <li class="step reveal">
+          <div class="picture"><img src="assets/img/art-step-order.webp" alt="꼬리표가 붙은 상자에서 고개를 내민 강아지 그림" width="1040" height="780" loading="lazy"></div>
+          <h3>주문 넣기</h3>
+          <p>수량과 받는 날을 적어 주문서를 보내고, 화면에 나온 주문 번호를 적어 둡니다.</p>
+        </li>
+        <li class="step reveal">
+          <div class="picture"><img src="assets/img/art-step-home.webp" alt="창가 깔개 위에 앉은 크림색 강아지 그림" width="960" height="720" loading="lazy"></div>
+          <h3>번호로 확인하기</h3>
+          <p>받은 번호로 주문 상태를 살피고, 사정이 바뀌면 같은 화면에서 주문을 취소합니다.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- LOOKUP: GET and DELETE /store/order/{orderId} -->
+  <section class="section band" id="lookup" aria-labelledby="lookup-h">
+    <div class="wrap">
+      <div class="section__head"><h2 id="lookup-h">주문 번호로 조회와 취소</h2>
+        <p>주문할 때 받은 번호를 적으면 어떤 아이를 몇 마리, 언제 받는지 나옵니다. 조회와 취소도 로그인한 뒤에 합니다.</p></div>
+      <div class="cols cols--2">
+        <div class="stack">
+          <form class="form" id="lookup-form">
+            <div class="field"><label for="lookup-id">주문 번호</label>
+              <input id="lookup-id" name="orderId" type="text" inputmode="numeric" autocomplete="off" required></div>
+            <div class="btn-row"><button class="btn btn--solid" type="submit" name="act" value="find">주문 조회</button><button class="btn" type="submit" name="act" value="cancel">주문 취소</button></div>
+            <p class="form__status" role="status" data-form-status></p>
+          </form>
+          <ul class="facts" data-order-result hidden>
+            <li><span>주문 번호</span><span data-o="id"></span></li>
+            <li><span>아이</span><span data-o="pet"></span></li>
+            <li><span>수량</span><span data-o="quantity"></span></li>
+            <li><span>받는 날</span><span data-o="shipDate"></span></li>
+            <li><span>처리 상태</span><span data-o="status"></span></li>
+          </ul>
+        </div>
+        <div class="picture"><img src="assets/img/art-lookup.webp" alt="주문서 한 장 옆에 앉은 샴 고양이 그림" width="1200" height="900" loading="lazy" data-order-photo></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACCOUNT: POST /user, POST /user/login (JWT), GET /user/logout, GET, PUT and DELETE /user/{username} (own account only) -->
+  <section class="section" id="account" aria-labelledby="account-h">
+    <div class="wrap">
+      <div class="section__head"><h2 id="account-h">로그인과 회원 가입</h2></div>
+      <div class="cols cols--3 account">
+        <div>
+          <div class="stack" data-account="out">
+            <h3>로그인</h3>
+            <form class="form" id="login-form">
+              <div class="field"><label for="login-user">아이디</label>
+                <input id="login-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+              <div class="field"><label for="login-pass">비밀번호</label>
+                <input id="login-pass" name="password" type="password" autocomplete="current-password" required></div>
+              <div class="btn-row"><button class="btn" type="submit">로그인하기</button></div>
+              <p class="form__status" role="status" data-form-status></p>
+            </form>
+          </div>
+          <div class="stack" data-account="in" hidden>
+            <h3>내 정보</h3>
+            <ul class="facts">
+              <li><span>아이디</span><span data-u="username"></span></li>
+              <li><span>이름</span><span data-u="name"></span></li>
+              <li><span>이메일</span><span data-u="email"></span></li>
+              <li><span>전화</span><span data-u="phone"></span></li>
+            </ul>
+            <form class="form" id="session-form">
+              <div class="btn-row"><button class="btn" type="submit" name="act" value="logout">로그아웃하기</button><button class="btn" type="submit" name="act" value="delete">탈퇴하기</button></div>
+              <p class="form__status" role="status" data-form-status></p>
+            </form>
+          </div>
+        </div>
+        <div>
+          <div class="stack" data-account="out">
+            <h3>회원 가입</h3>
+            <form class="form" id="signup-form">
+              <div class="field"><label for="signup-user">아이디</label>
+                <input id="signup-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9._\-]{1,40}" title="영문, 숫자, 점, 밑줄, 붙임표 40자까지" required></div>
+              <div class="field"><label for="signup-pass">비밀번호</label>
+                <input id="signup-pass" name="password" type="password" autocomplete="new-password" minlength="4" required></div>
+              <div class="btn-row"><button class="btn" type="submit">가입하기</button></div>
+              <p class="form__status" role="status" data-form-status></p>
+            </form>
+          </div>
+          <div class="stack" data-account="in" hidden>
+            <h3>정보 수정</h3>
+            <form class="form" id="profile-form">
+              <div class="field field--half"><label for="profile-last">성</label>
+                <input id="profile-last" name="lastName" type="text" autocomplete="family-name"></div>
+              <div class="field field--half"><label for="profile-first">이름</label>
+                <input id="profile-first" name="firstName" type="text" autocomplete="given-name"></div>
+              <div class="field"><label for="profile-email">이메일</label>
+                <input id="profile-email" name="email" type="email" autocomplete="email"></div>
+              <div class="field"><label for="profile-phone">전화</label>
+                <input id="profile-phone" name="phone" type="text" autocomplete="off" inputmode="tel"></div>
+              <div class="btn-row"><button class="btn" type="submit">내 정보 고치기</button></div>
+              <p class="form__status" role="status" data-form-status></p>
+            </form>
+          </div>
+        </div>
+        <div class="picture"><img src="assets/img/art-account.webp" alt="목걸이를 한 웰시코기 그림" width="840" height="1050" loading="lazy"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="closing" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__top">
+      <div><h2 id="close-h">오늘 고른 아이 주문하기</h2><p class="muted">수량과 받는 날, 두 칸만 적으면 주문서가 접수됩니다.</p></div>
+      <a class="btn btn--solid" href="#order">주문하기</a>
+    </div>
+    <div class="picture"><img src="assets/img/art-closing.webp" alt="강아지, 고양이, 새, 토끼, 어항 속 물고기가 나란히 있는 그림" width="1400" height="600" loading="lazy"></div>
+    <div class="footer">
+      <div class="stack"><a class="logo" href="#top">포야모</a><p class="muted">다섯 종 반려동물을 온라인으로 분양합니다.</p></div>
+      <div><h3>아이들</h3><ul><li><a href="#pets">진열과 재고</a></li><li><a href="#story">분양 방식</a></li></ul></div>
+      <div><h3>순서</h3><ul><li><a href="#steps">세 단계</a></li><li><a href="#order">주문서</a></li></ul></div>
+      <div><h3>조회</h3><ul><li><a href="#lookup">주문 조회</a></li></ul></div>
+      <div><h3>계정</h3><ul><li><a href="#account">로그인</a></li><li><a href="manage.html">매장 관리</a></li></ul></div>
+    </div>
+    <div class="footer__legal">
+      <span>&copy; 2026 포야모 · 시연용 가상 상점</span>
+      <span>그림은 이 사이트를 위해 직접 그렸습니다</span>
+    </div>
+  </div>
+</footer>
+
+<script src="js/ui.js?v=4" defer></script>
+<script src="js/api.js?v=4" defer></script>
+<script src="js/shop.js?v=4" defer></script>
+</body>
+</html>

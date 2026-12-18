@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local development. .dev.vars is not committed.
+# One-line EC P-256 private key (JWK). Make a real one with:
+#   npm run keygen --silent | sed 's/^/JWT_PRIVATE_KEY=/' > .dev.vars
+JWT_PRIVATE_KEY={"kty":"EC","crv":"P-256","x":"...","y":"...","d":"..."}

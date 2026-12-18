@@ -1,0 +1,13 @@
+{
+  "name": "test-traffic-generator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cron-driven Worker that replays normal Petstore API call sequences against a target",
+  "scripts": {
+    "dev": "wrangler dev --port 8788 --inspector-port 9230 --test-scheduled --var ALLOW_MANUAL_RUN:true"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

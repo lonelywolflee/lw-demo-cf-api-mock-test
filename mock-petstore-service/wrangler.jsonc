@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mock-petstore-service",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+
+  // Everything under public/ is served as-is. Only /api/* and the public JWT key run Worker code.
+  "assets": {
+    "directory": "./public",
+    "run_worker_first": ["/api/*", "/.well-known/jwks.json"]
+  },
+
+  // One Durable Object holds all pets, orders and users.
+  "durable_objects": {
+    "bindings": [{ "name": "STORE", "class_name": "PetStore" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PetStore"] }],
+
+  "vars": {
+    // Most records kept per kind (pets, orders, users). Oldest non-seed records go first.
+    "MAX_RECORDS": "300",
+    // How long a login token (JWT) lasts, in seconds.
+    "TOKEN_TTL_SECONDS": "3600"
+  },
+  // The JWT signing key (ES256) is the JWT_PRIVATE_KEY secret, never set here:
+  //   local:    npm run keygen --silent | sed 's/^/JWT_PRIVATE_KEY=/' > .dev.vars
+  //   deployed: npm run keygen --silent | npx wrangler secret put JWT_PRIVATE_KEY
+  // Its public half is served at /.well-known/jwks.json.
+
+  "observability": { "enabled": true }
+}

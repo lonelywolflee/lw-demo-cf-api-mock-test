@@ -1,0 +1,15 @@
+{
+  "name": "mock-petstore-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mock pet store: Swagger Petstore v3 API and a storefront on one Cloudflare Worker",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "test": "node test/smoke.mjs",
+    "keygen": "node scripts/keygen.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

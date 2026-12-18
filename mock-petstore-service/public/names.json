@@ -1,0 +1,14 @@
+{
+  "name": "포야모 (Poyamo)",
+  "coined": true,
+  "trade": "online pet shop (fictional, for an API mock demo)",
+  "searched": "2026-12-14",
+  "queries": [
+    { "query": "\"포야모\" 반려동물", "result": "No business of this name in the pet trade in the first 10 results. Nearest: a cat character named 포야 and unrelated pet brands (포포몽, 포포즈)." },
+    { "query": "\"Poyamo\" pet shop", "result": "No pet shop, pet brand or pet service of this name in the first 10 results." },
+    { "query": "the matching .com domain", "result": "The domain resolves to an unbranded site-builder page titled with the bare domain name; its trade is not stated and it is not a pet business. The page uses no domain: contacts would be on .example." }
+  ],
+  "rejected": [
+    { "name": "멍냐루", "reason": "searched (\"멍냐루\" 펫샵) but set aside for 포야모, which is easier to say" }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mock-petstore-service",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "mock-petstore-service", "run", "dev"],
+      "port": 8787
+    },
+    {
+      "name": "test-traffic-generator",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "test-traffic-generator", "run", "dev"],
+      "port": 8788
+    }
+  ]
+}
