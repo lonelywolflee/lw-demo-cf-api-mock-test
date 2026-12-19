@@ -11,7 +11,13 @@ API 보안 기능을 시험할 때 쓰는 가상의 대상 서비스와 정상 �
 
 ## 로컬에서 실행
 
-Node.js 22 이상이 필요하다. 먼저 JWT 서명용 개인 키(ES256)를 담은 `.dev.vars`를 만든다(저장소에 넣지 않는다).
+Node.js 22 이상이 필요하다. 먼저 저장소를 받는다.
+
+```bash
+git clone https://github.com/lonelywolflee/lw-demo-cf-api-mock-test.git && cd lw-demo-cf-api-mock-test
+```
+
+그다음 JWT 서명용 개인 키(ES256)를 담은 `.dev.vars`를 만든다(저장소에 넣지 않는다).
 
 ```bash
 cd mock-petstore-service && npm run keygen --silent | sed 's/^/JWT_PRIVATE_KEY=/' > .dev.vars
