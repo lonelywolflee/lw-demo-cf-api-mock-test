@@ -53,3 +53,15 @@ curl "http://localhost:8788/cdn-cgi/handler/scheduled"       # cron 1회 실행
 ```
 
 변경 후에는 위 두 확인을 통과시킨다. 구조나 기능이 바뀌면 `ARCHITECTURE.md`와 `plan/FEATURES.md`를 함께 고친다.
+
+## Git 규칙
+
+gitflow를 따른다. `main`은 배포된 상태, `develop`은 통합 브랜치다.
+
+- 작업은 `develop`에서 `feature/<이름>` 브랜치를 따서 하고, 끝나면 `develop`에 `--no-ff`로 병합한다. `main`과 `develop`에 직접 커밋하지 않는다.
+- 커밋 하나는 목적 하나만 담는다. 여러 목적이 섞였으면 커밋을 나눈다.
+- 커밋 메시지는 `<type>(<scope>): <요약>` 형식이며 영어로 쓴다.
+  - type은 `feat`(기능), `fix`(버그 수정), `docs`(문서), `chore`(설정, 빌드, 의존성) 중 하나다.
+  - scope는 바뀐 영역이다. `service`(mock-petstore-service), `generator`(test-traffic-generator), `spec`(docs/openapi.json) 중에서 고르고, 저장소 전체에 걸치면 생략한다.
+  - 예: `fix(service): keep the password when updateUser gets null`, `docs: add git workflow rules`
+- push와 `main` 병합은 사용자가 요청할 때만 한다.
