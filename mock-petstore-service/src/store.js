@@ -3,6 +3,9 @@
 // Data lives in three in-memory Maps that mirror Durable Object storage
 // (keys "pet:<id>", "order:<id>", "user:<username>"). Reads come from memory,
 // every change is written through to storage.
+//
+// Each pet and order record remembers its owner: the username of the token that created it.
+// Only the owner may change a pet, or see or cancel an order.
 
 import { DurableObject } from "cloudflare:workers";
 import { SEED_PETS, SEED_ORDERS, SEED_USERS } from "./seed.js";
@@ -14,6 +17,10 @@ const ORDER_STATUS = ["placed", "approved", "delivered"];
 const MAX_JSON_BYTES = 64 * 1024;
 const MAX_IMAGE_BYTES = 1024 * 1024;
 const SEED_RESTORE_MS = 60 * 60 * 1000;
+const SEED_VERSION = 2; // bump when the seed records change shape, so stored copies are replaced at once
+const SEED_USERNAMES = SEED_USERS.map((u) => u.username);
+// photoUrls may only point at this site's own drawings, never at another host.
+const PHOTO_URL = /^\/photos\/[A-Za-z0-9._-]{1,80}\.(jpg|jpeg|png|webp)$/;
 const FIRST_AUTO_ID = 1000;
 const UPLOADED_PHOTO = "/photos/uploaded.jpg";
 const RESERVED_USERNAMES = ["login", "logout", "createWithList"];
@@ -43,7 +50,7 @@ const PROTECTED = new Set([
   "placeOrder", "getOrderById", "deleteOrder",
   "createUsersWithListInput", "logoutUser", "getUserByName", "updateUser", "deleteUser",
 ]);
-// Of those, the ones a user may only call on their own account.
+// Of those, the ones a user may only call on their own account. Any other account looks like a missing one.
 const SELF_ONLY = new Set(["getUserByName", "updateUser", "deleteUser"]);
 
 // ---------- input checks ----------
@@ -51,6 +58,11 @@ const SELF_ONLY = new Set(["getUserByName", "updateUser", "deleteUser"]);
 function toId(text, what) {
   if (!/^\d{1,15}$/.test(text)) throw new HttpError(400, `Invalid ${what} supplied`);
   return Number(text);
+}
+
+function photoUrl(value) {
+  if (typeof value !== "string" || !PHOTO_URL.test(value)) throw new HttpError(400, "photoUrls items must look like /photos/<file>.jpg");
+  return value;
 }
 
 function optionalId(value, what) {
@@ -105,7 +117,7 @@ function cleanPet(input) {
   const pet = {
     id: optionalId(body.id, "id"),
     name,
-    photoUrls: body.photoUrls.map((u) => text(u, "photoUrls item", 500) ?? ""),
+    photoUrls: body.photoUrls.map(photoUrl),
     tags: [],
     status: oneOf(body.status, PET_STATUS, "status") ?? "available",
   };
@@ -186,6 +198,7 @@ export class PetStore extends DurableObject {
         this.nextId[kind] = (await ctx.storage.get(`seq:${kind}`)) ?? FIRST_AUTO_ID;
       }
       this.seededAt = (await ctx.storage.get("seededAt")) ?? 0;
+      this.seedVersion = await ctx.storage.get("seedVersion");
       for (const [key, exp] of await ctx.storage.list({ prefix: "revoked:" })) this.revoked.set(key.slice(8), exp);
     });
   }
@@ -200,11 +213,20 @@ export class PetStore extends DurableObject {
     return [...this.kinds[kind].values()].map((r) => r.value);
   }
 
-  async put(kind, key, value, seed = false) {
+  // The pet or order with this id, if the caller owns it. Someone else's record answers exactly like
+  // a missing one (404), so ids cannot be probed. The refusal is logged with who asked.
+  owned(kind, id, claims, what) {
+    const record = this.kinds[kind].get(String(id));
+    if (record && record.owner === claims.sub) return record.value;
+    if (record) console.warn(JSON.stringify({ event: "access-denied", kind, id, by: claims.sub }));
+    throw new HttpError(404, `${what} not found`);
+  }
+
+  async put(kind, key, value, { seed = false, owner } = {}) {
     const map = this.kinds[kind];
     const old = map.get(String(key));
-    // An edited seed record is still a seed record: the cap below never drops it.
-    const record = { value, seed: seed || Boolean(old?.seed), at: old?.at ?? Date.now() };
+    // An edited seed record is still a seed record: the cap below never drops it. The owner never changes.
+    const record = { value, seed: seed || Boolean(old?.seed), at: old?.at ?? Date.now(), owner: old?.owner ?? owner };
     map.set(String(key), record);
     await this.ctx.storage.put(`${kind}:${key}`, record);
 
@@ -221,6 +243,7 @@ export class PetStore extends DurableObject {
     return existed;
   }
 
+  // Ids are always given out here. A request can never choose one.
   async newId(kind) {
     let id = this.nextId[kind];
     while (kind !== "user" && this.kinds[kind].has(String(id))) id++;
@@ -246,7 +269,8 @@ export class PetStore extends DurableObject {
     const { claims, error } = await verifyToken(await this.key(), token);
     if (error) throw new HttpError(401, error);
     if (this.revoked.has(claims.jti)) throw new HttpError(401, "token has been revoked");
-    if (!this.get("user", claims.sub)) throw new HttpError(401, "user no longer exists");
+    // uid ties the token to one account, so it dies with it even if the username is registered again.
+    if (this.get("user", claims.sub)?.id !== claims.uid) throw new HttpError(401, "user no longer exists");
     return claims;
   }
 
@@ -264,12 +288,21 @@ export class PetStore extends DurableObject {
   }
 
   async restoreSeedIfDue() {
-    if (Date.now() - this.seededAt < SEED_RESTORE_MS) return;
-    for (const pet of SEED_PETS) await this.put("pet", pet.id, structuredClone(pet), true);
-    for (const order of SEED_ORDERS) await this.put("order", order.id, structuredClone(order), true);
-    for (const user of SEED_USERS) await this.put("user", user.username, structuredClone(user), true);
+    if (Date.now() - this.seededAt < SEED_RESTORE_MS && this.seedVersion === SEED_VERSION) return;
+    // Remove first, so a restored record gets its seed owner back whatever was stored before.
+    for (const { owner, ...pet } of SEED_PETS) {
+      await this.remove("pet", pet.id);
+      await this.put("pet", pet.id, structuredClone(pet), { seed: true, owner });
+    }
+    for (const { owner, ...order } of SEED_ORDERS) {
+      await this.remove("order", order.id);
+      await this.put("order", order.id, structuredClone(order), { seed: true, owner });
+    }
+    for (const user of SEED_USERS) await this.put("user", user.username, structuredClone(user), { seed: true });
     this.seededAt = Date.now();
+    this.seedVersion = SEED_VERSION;
     await this.ctx.storage.put("seededAt", this.seededAt);
+    await this.ctx.storage.put("seedVersion", SEED_VERSION);
   }
 
   // ----- request handling -----
@@ -290,14 +323,10 @@ export class PetStore extends DurableObject {
   async route(request) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith(`${BASE}/`)) return fail(404, "Not found");
-
-    let parts;
-    try {
-      parts = url.pathname.slice(BASE.length + 1).split("/").map(decodeURIComponent);
-    } catch {
-      throw new HttpError(400, "Invalid path");
-    }
-    const [group, a, b, extra] = parts;
+    // No path here needs percent-encoding (ids are digits, usernames are plain), so none is decoded:
+    // "%2561" can never turn into something else on a second decode.
+    if (url.pathname.includes("%")) throw new HttpError(400, "Invalid path");
+    const [group, a, b, extra] = url.pathname.slice(BASE.length + 1).split("/");
     if (extra !== undefined) return fail(404, "Not found");
     const ctx = { request, url, a, b };
 
@@ -329,24 +358,28 @@ export class PetStore extends DurableObject {
     const name = handler.name;
     if (PROTECTED.has(name)) {
       ctx.claims = await this.authenticate(request);
-      if (SELF_ONLY.has(name) && ctx.claims.sub !== a) throw new HttpError(403, "You can only access your own account");
+      if (SELF_ONLY.has(name) && ctx.claims.sub !== a) {
+        console.warn(JSON.stringify({ event: "access-denied", kind: "user", id: a, by: ctx.claims.sub }));
+        throw new HttpError(404, "User not found");
+      }
     }
     return handler.call(this, ctx);
   }
 
   // ----- pet -----
 
-  async addPet({ request }) {
+  async addPet({ request, claims }) {
     const pet = cleanPet(await readJson(request));
-    pet.id ??= await this.newId("pet");
-    await this.put("pet", pet.id, pet);
+    if (pet.id !== undefined) throw new HttpError(400, "id is assigned by the server and must be left out");
+    pet.id = await this.newId("pet");
+    await this.put("pet", pet.id, pet, { owner: claims.sub });
     return json(pet);
   }
 
-  async updatePet({ request }) {
+  async updatePet({ request, claims }) {
     const pet = cleanPet(await readJson(request));
     if (pet.id === undefined) throw new HttpError(400, "id is required");
-    if (!this.get("pet", pet.id)) throw new HttpError(404, "Pet not found");
+    this.owned("pet", pet.id, claims, "Pet");
     await this.put("pet", pet.id, pet);
     return json(pet);
   }
@@ -369,10 +402,9 @@ export class PetStore extends DurableObject {
     return json(pet);
   }
 
-  async updatePetWithForm({ a, url }) {
+  async updatePetWithForm({ a, url, claims }) {
     const id = toId(a, "ID");
-    const pet = this.get("pet", id);
-    if (!pet) throw new HttpError(404, "Pet not found");
+    const pet = this.owned("pet", id, claims, "Pet");
     const name = text(url.searchParams.get("name"), "name");
     const status = oneOf(url.searchParams.get("status"), PET_STATUS, "status");
     const updated = { ...pet, name: name || pet.name, status: status ?? pet.status };
@@ -380,15 +412,16 @@ export class PetStore extends DurableObject {
     return json(updated);
   }
 
-  async deletePet({ a }) {
-    if (!(await this.remove("pet", toId(a, "pet value")))) throw new HttpError(404, "Pet not found");
+  async deletePet({ a, claims }) {
+    const id = toId(a, "pet value");
+    this.owned("pet", id, claims, "Pet");
+    await this.remove("pet", id);
     return ok("Pet deleted");
   }
 
-  async uploadFile({ a, request, url }) {
+  async uploadFile({ a, request, url, claims }) {
     const id = toId(a, "ID");
-    const pet = this.get("pet", id);
-    if (!pet) throw new HttpError(404, "Pet not found");
+    const pet = this.owned("pet", id, claims, "Pet");
     if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/octet-stream")) {
       throw new HttpError(415, "Content-Type must be application/octet-stream");
     }
@@ -411,21 +444,23 @@ export class PetStore extends DurableObject {
     return json(counts);
   }
 
-  async placeOrder({ request }) {
+  async placeOrder({ request, claims }) {
     const order = cleanOrder(await readJson(request));
-    order.id ??= await this.newId("order");
-    await this.put("order", order.id, order);
+    if (order.id !== undefined) throw new HttpError(400, "id is assigned by the server and must be left out");
+    if (this.get("pet", order.petId)?.status !== "available") throw new HttpError(400, "petId must be a pet that is available");
+    order.id = await this.newId("order");
+    await this.put("order", order.id, order, { owner: claims.sub });
     return json(order);
   }
 
-  getOrderById({ b }) {
-    const order = this.get("order", toId(b, "ID"));
-    if (!order) throw new HttpError(404, "Order not found");
-    return json(order);
+  getOrderById({ b, claims }) {
+    return json(this.owned("order", toId(b, "ID"), claims, "Order"));
   }
 
-  async deleteOrder({ b }) {
-    if (!(await this.remove("order", toId(b, "ID")))) throw new HttpError(404, "Order not found");
+  async deleteOrder({ b, claims }) {
+    const id = toId(b, "ID");
+    this.owned("order", id, claims, "Order");
+    await this.remove("order", id);
     return ok("Order deleted");
   }
 
@@ -434,13 +469,15 @@ export class PetStore extends DurableObject {
   async saveNewUser(input) {
     const user = cleanUser(input);
     if (this.get("user", user.username)) throw new HttpError(400, `username '${user.username}' is already taken`);
-    user.id ??= await this.newId("user");
+    user.id = await this.newId("user");
     await this.put("user", user.username, user);
     return user;
   }
 
   async createUser({ request }) {
-    return json(publicUser(await this.saveNewUser(await readJson(request))));
+    const user = cleanUser(await readJson(request));
+    if (user.id !== undefined) throw new HttpError(400, "id is assigned by the server and must be left out");
+    return json(publicUser(await this.saveNewUser(user)));
   }
 
   async createUsersWithListInput({ request }) {
@@ -449,7 +486,8 @@ export class PetStore extends DurableObject {
     // All or nothing: check every user, and that no name is taken or repeated, before saving any.
     const users = list.map(cleanUser);
     const names = new Set();
-    for (const { username } of users) {
+    for (const { id, username } of users) {
+      if (id !== undefined) throw new HttpError(400, "id is assigned by the server and must be left out");
       if (this.get("user", username) || names.has(username)) throw new HttpError(400, `username '${username}' is already taken`);
       names.add(username);
     }
@@ -466,7 +504,7 @@ export class PetStore extends DurableObject {
     const user = username ? this.get("user", username) : undefined;
     if (!user || !password || user.password !== password) throw new HttpError(400, "Invalid username/password supplied");
 
-    const { token, claims } = await signToken(await this.key(), user.username, this.ttl);
+    const { token, claims } = await signToken(await this.key(), user, this.ttl);
     const expiresAt = new Date(claims.exp * 1000).toISOString();
     return json({ token, tokenType: "Bearer", expiresAt }, 200, {
       "x-rate-limit": "5000",
@@ -490,6 +528,7 @@ export class PetStore extends DurableObject {
     const current = this.get("user", a);
     if (!current) throw new HttpError(404, "User not found");
     const body = plainObject(await readJson(request), "User");
+    if (body.id != null && body.id !== current.id) throw new HttpError(400, "id cannot be changed");
     // The path names the user. Fields left out (or null) keep their current value.
     const changes = Object.fromEntries(Object.entries(body).filter(([, value]) => value != null));
     const user = cleanUser({ ...current, ...changes, username: a, id: current.id });
@@ -497,9 +536,14 @@ export class PetStore extends DurableObject {
     return json(publicUser(user));
   }
 
-  // Deleting your account also ends the token that did it.
+  // Deleting your account also ends the token that did it, and takes the account's pets and orders with it,
+  // so nobody who registers the same username later inherits them.
   async deleteUser({ a, claims }) {
+    if (SEED_USERNAMES.includes(a)) throw new HttpError(403, "The practice accounts cannot be deleted");
     if (!(await this.remove("user", a))) throw new HttpError(404, "User not found");
+    for (const kind of ["pet", "order"]) {
+      for (const [id, record] of [...this.kinds[kind]]) if (record.owner === a) await this.remove(kind, id);
+    }
     await this.revoke(claims);
     return ok("User deleted");
   }

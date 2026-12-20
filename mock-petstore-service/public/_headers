@@ -1,0 +1,3 @@
+# Pictures load from this site only, whatever a pet's photoUrls says.
+/*
+  Content-Security-Policy: img-src 'self'
