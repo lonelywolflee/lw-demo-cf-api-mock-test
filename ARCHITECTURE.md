@@ -60,7 +60,7 @@ mock-petstore-service/
 2. `src/index.js`는 `/.well-known/jwks.json`이면 개인 키에서 뽑은 공개 키를 바로 돌려준다.
    나머지는 이름이 고정된(`"store"`) Durable Object 하나를 찾아 요청을 그대로 넘긴다.
 3. `src/store.js`가 메서드와 경로로 operation을 찾고, 토큰이 필요한 operation이면 `Authorization: Bearer` 헤더의 JWT를
-   `src/auth.js`로 검증하고(서명, 만료, 폐기 여부, 사용자 존재, 본인 계정 여부), 입력을 확인하고, 저장소를 읽거나 쓴 뒤 JSON으로 응답한다.
+   `src/auth.js`로 검증하고(서명, 만료, 폐기 여부, 사용자 존재, 본인 계정 여부), 펫과 주문이면 요청자가 소유자인지 보고, 입력을 확인하고, 저장소를 읽거나 쓴 뒤 JSON으로 응답한다.
 
 **Durable Object를 쓰는 이유**
 
@@ -74,11 +74,12 @@ Durable Object 저장소에 키-값으로 둔다. 종류별 접두사를 쓴다.
 
 | 키 | 값 |
 |---|---|
-| `pet:<id>` | Pet 객체 |
-| `order:<id>` | Order 객체 |
+| `pet:<id>` | Pet 객체와 소유자(만든 사용자 이름) |
+| `order:<id>` | Order 객체와 소유자 |
 | `user:<username>` | User 객체 |
 | `seq:pet`, `seq:order`, `seq:user` | 다음 자동 ID (1000부터) |
 | `seededAt` | 초기 데이터를 마지막으로 되돌린 시각 |
+| `seedVersion` | 저장된 초기 데이터의 판 번호. 코드의 값과 다르면 바로 다시 되돌린다 |
 | `revoked:<jti>` | 로그아웃·탈퇴로 폐기한 토큰의 만료 시각 (만료 뒤 정리) |
 
 종류별로 최대 개수(기본 300)를 넘으면 초기 데이터가 아닌 것 중 가장 먼저 만든 것부터 지운다.
