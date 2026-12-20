@@ -94,7 +94,9 @@ export const SEQUENCES = [
       const username = pick(SEED_USERS);
       await login(api, username, SEED_PASSWORD);
       await api.call("GET", `/user/${username}`);
-      const order = await api.call("POST", "/store/order", { body: { petId: 1 + Math.floor(Math.random() * 12), quantity: 1 } });
+      // Only a pet that is still available can be ordered.
+      const pets = await api.call("GET", "/pet/findByStatus", { query: { status: "available" } });
+      const order = await api.call("POST", "/store/order", { body: { petId: pets.length > 0 ? pick(pets).id : 1, quantity: 1 } });
       await api.call("GET", `/store/order/${order.id}`);
       await api.call("DELETE", `/store/order/${order.id}`);
       await logout(api);

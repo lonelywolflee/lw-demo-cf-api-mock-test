@@ -33,8 +33,11 @@
 ### 1.2 공통 동작
 
 - 오류 응답은 `{ "code": <HTTP 상태>, "type": "error", "message": "…" }`.
-  - `400` 잘못된 ID·쿼리·본문, `401` 토큰 문제, `403` 다른 사용자의 계정, `404` 대상 없음, `405` 정의되지 않은 메서드, `413` 본문 초과, `415` JSON이 아닌 본문, `500` 서명 키 미설정.
-- `id`를 주지 않으면 서버가 정한다 (초기 데이터와 겹치지 않게 1000부터).
+  - `400` 잘못된 ID·쿼리·본문, `401` 토큰 문제, `403` 지울 수 없는 연습용 계정, `404` 대상이 없거나 남의 것, `405` 정의되지 않은 메서드, `413` 본문 초과, `415` JSON이 아닌 본문, `500` 서명 키 미설정.
+- `id`는 서버가 정한다 (초기 데이터와 겹치지 않게 1000부터). 만드는 요청(addPet, placeOrder, createUser, createUsersWithListInput)이 `id`를 보내면 `400`.
+- `photoUrls`에는 이 사이트의 그림 경로(`/photos/<파일>.jpg` 등)만 넣을 수 있다. 다른 호스트의 주소는 `400`. 화면 쪽은 `Content-Security-Policy: img-src 'self'`로 한 번 더 막는다.
+- 경로에 `%`가 있으면 `400`. 퍼센트 인코딩이 필요한 경로가 없으므로 디코딩을 아예 하지 않는다.
+- `placeOrder`의 `petId`는 상태가 `available`인 펫이어야 한다. 아니면 `400`.
 - 본문 최대 크기: JSON 64KB, 이미지 1MB.
 - 사용자 응답에는 `password`를 넣지 않는다.
 - POST 본문은 모두 JSON이다. 예외 둘은 원본 스펙이 그렇게 정의한 것이다:
@@ -42,7 +45,7 @@
 
 ### 1.2.1 인증 (JWT)
 
-- `POST /user/login`이 저장된 사용자의 비밀번호를 확인하고 JWT(ES256)를 준다. 헤더에 `kid`(공개 키 지문)가 들어간다. 클레임은 `sub`(사용자 이름), `iat`, `exp`, `jti`, `iss`.
+- `POST /user/login`이 저장된 사용자의 비밀번호를 확인하고 JWT(ES256)를 준다. 헤더에 `kid`(공개 키 지문)가 들어간다. 클레임은 `sub`(사용자 이름), `uid`(사용자 id), `iat`, `exp`, `jti`, `iss`.
 - 이후 요청은 `Authorization: Bearer <token>` 헤더에 싣는다. 유효 시간은 `TOKEN_TTL_SECONDS`(기본 3600초).
 - 서명 키는 EC P-256 개인 키 `JWT_PRIVATE_KEY`(비밀 값, JWK 한 줄). `npm run keygen`으로 만들고, 로컬은 `.dev.vars`, 배포본은 `wrangler secret put JWT_PRIVATE_KEY`로 넣는다.
 - 공개 키는 `GET /.well-known/jwks.json`에 JWKS로 내보낸다. 서비스 밖(예: API Shield JWT Validation)에서 비밀 값 없이 토큰을 검증할 수 있다.
@@ -50,9 +53,20 @@
 - 토큰이 필요한 operation (13개): addPet, updatePet, updatePetWithForm, deletePet, uploadFile, placeOrder, getOrderById,
   deleteOrder, createUsersWithListInput, logoutUser, getUserByName, updateUser, deleteUser.
 - 토큰 없이 되는 operation (6개): findPetsByStatus, findPetsByTags, getPetById, getInventory, createUser(가입), loginUser.
-- `GET`·`PUT`·`DELETE /user/{username}`은 토큰의 `sub`와 경로의 사용자가 같아야 한다. 다르면 `403`.
+- `GET`·`PUT`·`DELETE /user/{username}`은 토큰의 `sub`와 경로의 사용자가 같아야 한다. 다르면 없는 사용자와 똑같이 `404`.
+- 토큰의 `uid`가 지금 그 이름을 쓰는 계정의 id와 다르면 `401`. 탈퇴한 이름으로 누가 다시 가입해도 예전 토큰은 통하지 않는다.
 - 토큰이 없거나, 서명이 틀리거나, 만료됐거나, 폐기됐거나, 사용자가 지워졌으면 `401`과 `WWW-Authenticate: Bearer` 헤더.
 - 로그아웃과 탈퇴는 그 토큰의 `jti`를 폐기 목록에 넣는다. 목록은 만료 시각이 지나면 정리한다.
+
+### 1.2.2 소유자 확인
+
+- 펫과 주문은 만든 사용자(토큰의 `sub`)의 것이다. 소유자는 저장 레코드에만 적고 응답에는 넣지 않는다.
+- 펫: 조회(getPetById, findByStatus, findByTags, getInventory)는 누구나 된다. 변경(updatePet, updatePetWithForm, uploadFile, deletePet)은 소유자만 된다.
+- 주문: getOrderById와 deleteOrder는 소유자만 된다.
+- 소유자가 아니면 대상이 없을 때와 똑같이 `404`를 준다. 번호를 바꿔 가며 남의 것이 있는지 알아낼 수 없다. 거부한 요청은 누가 무엇을 요청했는지 로그에 남긴다.
+- 초기 데이터의 소유자: 펫 1~4번과 주문 1번은 alex, 펫 5~8번과 주문 2번은 sam, 펫 9~12번과 주문 3번은 jordan.
+- 탈퇴하면 그 사용자의 펫과 주문도 지운다. 연습용 계정 셋은 지울 수 없다(`403`).
+- `npm test`가 두 계정으로 서로의 펫·주문·계정에 대한 모든 요청이 `404`인지 확인한다.
 
 ### 1.3 원본과 다른 점
 
@@ -67,7 +81,11 @@
 | 사용자 생성 | 같은 이름 덮어씀 | 이미 있는 `username`이면 400 |
 | 사용자 수정 | 본문 전체로 교체 | 본문에 없거나 `null`인 필드는 기존 값을 유지, `username`은 경로 값으로 고정 |
 | 사용자 일괄 생성 | 하나씩 저장 | 전부 아니면 전무: 하나라도 형식이 틀리거나 이름이 겹치면 아무도 저장하지 않고 400 |
-| 역할·소유자 | 없음 | 역시 없다. 로그인한 사용자는 누구나 펫을 바꾸고 모든 주문을 보거나 취소할 수 있다. 본인 확인은 사용자 정보에만 있다 |
+| 소유자 | 없음 | 펫과 주문은 만든 사용자의 것이다. 남의 펫은 바꿀 수 없고 남의 주문은 볼 수 없다 (1.2.2). 직원·고객 같은 역할 구분은 없다 |
+| `id` | 요청이 정할 수 있음 | 서버만 정한다. 만드는 요청이 `id`를 보내면 400 |
+| `photoUrls` | 아무 문자열 | 이 사이트의 `/photos/` 경로만 |
+| 주문의 `petId` | 확인 안 함 | `available` 상태인 펫이어야 한다 |
+| 탈퇴 | 사용자만 삭제 | 그 사용자의 펫과 주문도 삭제. 연습용 계정은 삭제 불가 |
 | 초기 데이터 | 재시작 때만 복원 | 1시간마다 초기 데이터 12·3·3건을 원래 값으로 되돌린다 (그 밖의 데이터는 그대로) |
 
 ### 1.4 초기 데이터
@@ -142,7 +160,7 @@
 | `browse` | 둘러보기 | findByStatus(available) → getPetById ×2 → findByTags | 5 |
 | `inventory-check` | 현황 확인 | getInventory → findByStatus(pending) → findByStatus(sold) | 2 |
 | `signup-and-order` | 가입 후 첫 주문 | createUser → login → findByStatus → getPetById → placeOrder → getOrderById → logout | 3 |
-| `returning-order-cancel` | 기존 고객의 주문과 취소 | login(초기 사용자) → getUserByName → placeOrder → getOrderById → deleteOrder → logout | 3 |
+| `returning-order-cancel` | 기존 고객의 주문과 취소 | login(초기 사용자) → getUserByName → findByStatus → placeOrder → getOrderById → deleteOrder → logout | 3 |
 | `profile-update` | 내 정보 수정 후 탈퇴 | createUser → login → getUserByName → updateUser → getUserByName → deleteUser (탈퇴가 토큰을 폐기) | 2 |
 | `staff-add-pet` | 직원의 펫 등록과 내리기 | login → addPet → uploadFile → getPetById → updatePet → updatePetWithForm → getInventory → deletePet → logout | 2 |
 | `staff-sell-and-remove` | 판매 처리와 정리 | login → addPet → placeOrder → updatePetWithForm(sold) → getOrderById → deletePet → logout | 2 |

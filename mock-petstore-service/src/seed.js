@@ -7,7 +7,11 @@ const pet = (id, name, category, categoryId, tags, status) => ({
   photoUrls: [`/photos/pet-${id}.jpg`],
   tags: tags.map((t) => ({ id: TAG_IDS[t], name: t })),
   status,
+  owner: SEED_OWNERS[Math.floor((id - 1) / 4)], // 1-4, 5-8, 9-12
 });
+
+// Every pet and order has an owner. The seed ones are split between the three practice accounts.
+const SEED_OWNERS = ["alex", "sam", "jordan"];
 
 const TAG_IDS = {
   friendly: 1, small: 2, playful: 3, trained: 4, large: 5,
@@ -47,7 +51,7 @@ export const SEED_USERS = [
 ];
 
 export const SEED_ORDERS = [
-  { id: 1, petId: 6, quantity: 1, shipDate: "2026-01-05T09:00:00.000Z", status: "delivered", complete: true },
-  { id: 2, petId: 10, quantity: 1, shipDate: "2026-01-12T09:00:00.000Z", status: "approved", complete: false },
-  { id: 3, petId: 3, quantity: 1, shipDate: "2026-01-19T09:00:00.000Z", status: "placed", complete: false },
+  { id: 1, petId: 6, quantity: 1, shipDate: "2026-01-05T09:00:00.000Z", status: "delivered", complete: true, owner: "alex" },
+  { id: 2, petId: 10, quantity: 1, shipDate: "2026-01-12T09:00:00.000Z", status: "approved", complete: false, owner: "sam" },
+  { id: 3, petId: 3, quantity: 1, shipDate: "2026-01-19T09:00:00.000Z", status: "placed", complete: false, owner: "jordan" },
 ];

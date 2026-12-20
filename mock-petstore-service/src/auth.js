@@ -34,9 +34,9 @@ async function importKey(text) {
   return { privateKey, publicKey, kid, jwks: { keys: [{ ...pub, kid, alg: "ES256", use: "sig" }] } };
 }
 
-export async function signToken(key, username, ttlSeconds) {
+export async function signToken(key, user, ttlSeconds) {
   const now = Math.floor(Date.now() / 1000);
-  const claims = { iss: ISSUER, sub: username, iat: now, exp: now + ttlSeconds, jti: crypto.randomUUID() };
+  const claims = { iss: ISSUER, sub: user.username, uid: user.id, iat: now, exp: now + ttlSeconds, jti: crypto.randomUUID() };
   const head = base64url(encoder.encode(JSON.stringify({ alg: "ES256", typ: "JWT", kid: key.kid })));
   const body = base64url(encoder.encode(JSON.stringify(claims)));
   const signature = await crypto.subtle.sign(ALG, key.privateKey, encoder.encode(`${head}.${body}`));

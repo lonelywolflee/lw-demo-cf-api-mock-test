@@ -48,7 +48,7 @@ cd test-traffic-generator && npm install && npm run dev     # http://localhost:8
 ```
 
 ```bash
-cd mock-petstore-service && npm test                         # 19개 operation 스모크 테스트 (dev 서버 필요)
+cd mock-petstore-service && npm test                         # 19개 operation과 인증·소유자 규칙 스모크 테스트 (dev 서버 필요)
 curl "http://localhost:8788/cdn-cgi/handler/scheduled"       # cron 1회 실행
 ```
 
