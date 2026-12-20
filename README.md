@@ -11,7 +11,13 @@ API 보안 기능을 시험할 때 쓰는 가상의 대상 서비스와 정상 �
 
 ## 로컬에서 실행
 
-Node.js 22 이상이 필요하다. 먼저 JWT 서명용 개인 키(ES256)를 담은 `.dev.vars`를 만든다(저장소에 넣지 않는다).
+Node.js 22 이상이 필요하다. 먼저 저장소를 받는다.
+
+```bash
+git clone https://github.com/lonelywolflee/lw-demo-cf-api-mock-test.git && cd lw-demo-cf-api-mock-test
+```
+
+그다음 JWT 서명용 개인 키(ES256)를 담은 `.dev.vars`를 만든다(저장소에 넣지 않는다).
 
 ```bash
 cd mock-petstore-service && npm run keygen --silent | sed 's/^/JWT_PRIVATE_KEY=/' > .dev.vars
@@ -56,6 +62,7 @@ curl "http://localhost:8788/cdn-cgi/handler/scheduled"
 ## 배포
 
 서비스를 먼저 배포해 주소를 받은 뒤, 그 주소를 생성기의 대상으로 넘겨 배포한다.
+서비스의 Worker 이름은 `mock-petstore-service-protected`다(`mock-petstore-service/wrangler.jsonc`의 `name`).
 계정이 여러 개면 `CLOUDFLARE_ACCOUNT_ID` 환경 변수로 고른다(설정 파일에는 넣지 않는다).
 
 ```bash
@@ -67,7 +74,7 @@ cd mock-petstore-service && npx wrangler deploy
 ```
 
 ```bash
-cd test-traffic-generator && npx wrangler deploy --var TARGET_BASE_URL:https://mock-petstore-service.<your-subdomain>.workers.dev
+cd test-traffic-generator && npx wrangler deploy --var TARGET_BASE_URL:https://mock-petstore-service-protected.<your-subdomain>.workers.dev
 ```
 
 - `JWT_PRIVATE_KEY`는 처음 한 번만 넣으면 된다. 넣은 뒤에는 값을 다시 읽을 수 없고, 읽을 일도 없다.

@@ -1,4 +1,4 @@
-// Smoke test: calls all 19 operations against a running dev server, plus the auth rules.
+// Smoke test: calls all 19 operations against a running dev server, plus the auth and ownership rules.
 //   npm run dev        (in another terminal)
 //   npm test           (or: BASE_URL=http://localhost:8787 node test/smoke.mjs)
 
@@ -83,13 +83,55 @@ r = await call("GET", "/store/inventory");
 check("getInventory (open)", r.status === 200 && r.data?.sold >= 1 && "available" in r.data, r);
 
 check("placeOrder without token", (await call("POST", "/store/order", { body: { petId } })).status === 401);
-r = await call("POST", "/store/order", { token: staff, body: { petId, quantity: 1 } });
-check("placeOrder", r.status === 200 && r.data?.status === "placed", r);
+check("placeOrder for a pet that is not available", (await call("POST", "/store/order", { token: staff, body: { petId } })).status === 400);
+check("placeOrder for a pet that does not exist", (await call("POST", "/store/order", { token: staff, body: { petId: 999999 } })).status === 400);
+const forSale = (await call("POST", "/pet", { token: staff, body: { name: "Smoke for sale", photoUrls: [] } })).data?.id;
+r = await call("POST", "/store/order", { token: staff, body: { petId: forSale, quantity: 1 } });
+check("placeOrder", r.status === 200 && r.data?.status === "placed" && r.data?.id >= 1000, r);
 const orderId = r.data?.id;
 
 check("getOrderById without token", (await call("GET", `/store/order/${orderId}`)).status === 401);
 r = await call("GET", `/store/order/${orderId}`, { token: staff });
-check("getOrderById", r.status === 200 && r.data?.petId === petId, r);
+check("getOrderById", r.status === 200 && r.data?.petId === forSale, r);
+
+// ---- ownership: alex (staff) made the pet and the order above; sam must not reach them ----
+{
+  const other = await login("sam", "petstore-demo");
+  const is404 = async (label, method, path, options) => {
+    const answer = await call(method, path, { token: other, ...options });
+    check(`someone else: ${label} is 404`, answer.status === 404, answer);
+  };
+  await is404("getOrderById", "GET", `/store/order/${orderId}`);
+  await is404("deleteOrder", "DELETE", `/store/order/${orderId}`);
+  await is404("updatePet", "PUT", "/pet", { body: { id: petId, name: "Taken", photoUrls: [] } });
+  await is404("updatePetWithForm", "POST", `/pet/${petId}?name=Taken`);
+  await is404("uploadFile", "POST", `/pet/${petId}/uploadImage`, { raw: new Uint8Array([1]), headers: { "content-type": "application/octet-stream" } });
+  await is404("deletePet", "DELETE", `/pet/${petId}`);
+  await is404("updatePet on a seed pet", "PUT", "/pet", { body: { id: 1, name: "Taken", photoUrls: [] } });
+  await is404("getUserByName", "GET", "/user/alex");
+  await is404("updateUser without a password", "PUT", "/user/alex", { body: { firstName: "Taken", phone: "000" } });
+  await is404("updateUser with a password", "PUT", "/user/alex", { body: { password: "taken" } });
+  await is404("deleteUser", "DELETE", "/user/alex");
+  r = await call("GET", `/pet/${petId}`);
+  check("the pet is untouched", r.data?.name === "Smoke III" && r.data?.photoUrls?.length === 1, r);
+  check("the order is untouched", (await call("GET", `/store/order/${orderId}`, { token: staff })).status === 200);
+  check("an unknown order answers the same", (await call("GET", "/store/order/999999", { token: other })).status === 404);
+  check("seed order of someone else is 404", (await call("GET", "/store/order/2", { token: staff })).status === 404);
+  check("seed order of the caller", (await call("GET", "/store/order/2", { token: other })).status === 200);
+  check("seed pet of the caller", (await call("POST", "/pet/5?status=available", { token: other })).status === 200);
+  check("practice accounts cannot be deleted", (await call("DELETE", "/user/sam", { token: other })).status === 403);
+
+  // ---- ids come from the server, pictures from this site ----
+  check("addPet with an id", (await call("POST", "/pet", { token: other, body: { id: petId, name: "Taken", photoUrls: [] } })).status === 400);
+  check("placeOrder with an id", (await call("POST", "/store/order", { token: other, body: { id: orderId, petId: forSale } })).status === 400);
+  check("createUser with an id", (await call("POST", "/user", { body: { id: 1, username: `ident-${run}`, password: "pw" } })).status === 400);
+  check("createUsersWithListInput with an id", (await call("POST", "/user/createWithList", { token: other, body: [{ id: 1, username: `ident-${run}`, password: "pw" }] })).status === 400);
+  check("updateUser with another id", (await call("PUT", "/user/sam", { token: other, body: { id: 1 } })).status === 400);
+  check("addPet with a picture on another host", (await call("POST", "/pet", { token: other, body: { name: "Remote", photoUrls: ["https://elsewhere.example/x.jpg"] } })).status === 400);
+  check("updatePet with a picture on another host", (await call("PUT", "/pet", { token: staff, body: { id: petId, name: "Remote", photoUrls: ["//elsewhere.example/x.jpg"] } })).status === 400);
+  check("percent-encoded path", (await call("GET", "/pet/%2531")).status === 400);
+  await call("GET", "/user/logout", { token: other });
+}
 
 r = await call("DELETE", `/store/order/${orderId}`, { token: staff });
 check("deleteOrder", r.status === 200, r);
@@ -109,7 +151,7 @@ check("createUsersWithListInput saves none when one name is taken", r.status ===
 
 const mine = await login(name, "pw-12345");
 check("getUserByName without token", (await call("GET", `/user/${name}`)).status === 401);
-check("getUserByName of someone else", (await call("GET", "/user/alex", { token: mine })).status === 403);
+check("getUserByName of someone else", (await call("GET", "/user/alex", { token: mine })).status === 404);
 r = await call("GET", `/user/${name}`, { token: mine });
 check("getUserByName", r.status === 200 && r.data?.firstName === "Smoke", r);
 
@@ -124,6 +166,17 @@ r = await call("GET", "/user/logout", { token: mine });
 check("logoutUser", r.status === 200, r);
 check("token unusable after logout", (await call("GET", `/user/${name}`, { token: mine })).status === 401);
 
+// ---- a username registered again starts empty: no old token, no old orders ----
+{
+  const first = await login(name, "pw-12345");
+  const second = await login(name, "pw-12345");
+  const left = (await call("POST", "/store/order", { token: first, body: { petId: forSale } })).data?.id;
+  await call("DELETE", `/user/${name}`, { token: first });
+  await call("POST", "/user", { body: { username: name, password: "pw-12345" } });
+  check("old token of a re-registered username", (await call("GET", `/user/${name}`, { token: second })).status === 401);
+  check("old order of a re-registered username", left >= 1000 && (await call("GET", `/store/order/${left}`, { token: await login(name, "pw-12345") })).status === 404);
+}
+
 for (const [u, pw] of [[name, "pw-12345"], [`${name}-a`, "pw-a"], [`${name}-b`, "pw-b"]]) {
   const t = await login(u, pw);
   r = await call("DELETE", `/user/${u}`, { token: t });
@@ -133,6 +186,7 @@ for (const [u, pw] of [[name, "pw-12345"], [`${name}-a`, "pw-a"], [`${name}-b`, 
 
 r = await call("DELETE", `/pet/${petId}`, { token: staff, headers: { api_key: "smoke" } });
 check("deletePet", r.status === 200, r);
+await call("DELETE", `/pet/${forSale}`, { token: staff });
 await call("GET", "/user/logout", { token: staff });
 
 // ---- seed data and errors ----

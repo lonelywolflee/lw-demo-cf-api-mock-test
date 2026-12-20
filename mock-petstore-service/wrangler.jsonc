@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "mock-petstore-service",
+  "name": "mock-petstore-service-protected",
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
 
